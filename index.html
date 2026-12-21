@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAGIRON（タギロン）オンライン</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #0b1120;
+            background-image:
+                radial-gradient(circle at 50% 0%, #1e293b 0%, #0b1120 70%),
+                radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ボードゲームテーブル風の質感 */
+        .table-surface {
+            background: linear-gradient(145deg, #162032 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* タイルデザイン */
+        .tile-card {
+            aspect-ratio: 3 / 4;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+        }
+        .tile-card:hover {
+            transform: translateY(-4px);
+        }
+        .tile-red {
+            background: linear-gradient(145deg, #ef4444, #b91c1c);
+            border: 2px solid #fca5a5;
+            color: #ffffff;
+        }
+        .tile-blue {
+            background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+            border: 2px solid #93c5fd;
+            color: #ffffff;
+        }
+        .tile-yellow {
+            background: linear-gradient(145deg, #f59e0b, #d97706);
+            border: 2px solid #fde68a;
+            color: #0f172a;
+        }
+        .tile-back {
+            background: repeating-linear-gradient(
+                45deg,
+                #1e293b,
+                #1e293b 7px,
+                #334155 7px,
+                #334155 14px
+            );
+            border: 2px solid #475569;
+        }
+
+        /* 質問カード */
+        .q-card {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+        .q-card:not(:disabled):hover {
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px -4px rgba(56, 189, 248, 0.25);
+        }
+        .q-card-shared {
+            border-color: #f59e0b;
+            background: linear-gradient(180deg, #2d2417 0%, #17120c 100%);
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* 推理メモボタンのステータス */
+        .memo-none { background-color: #1e293b; color: #94a3b8; border-color: #334155; }
+        .memo-me { background-color: #059669; color: #ffffff; border-color: #34d399; }
+        .memo-opp { background-color: #dc2626; color: #ffffff; border-color: #f87171; }
+        .memo-center { background-color: #d97706; color: #ffffff; border-color: #fbbf24; }
+        .memo-exclude { background-color: #0f172a; color: #475569; border-color: #1e293b; text-decoration: line-through; opacity: 0.55; }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- カスタムトースト通知 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ヘッダー -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-900/85 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-red-500 via-amber-400 to-blue-600 flex items-center justify-center shadow-lg">
+                    <span class="font-black text-white text-lg tracking-tighter">T</span>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-wider bg-gradient-to-r from-red-400 via-amber-300 to-blue-400 bg-clip-text text-transparent">
+                        TAGIRON
+                    </h1>
+                    <p class="text-[10px] text-slate-400 -mt-1 font-medium">論理推理ボードゲーム Online</p>
+                </div>
+            </div>
+
+            <div id="header-room-info" class="hidden flex items-center gap-2 sm:gap-3">
+                <span id="mode-badge" class="hidden sm:inline-block text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">ONLINE</span>
+                <div class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2">
+                    <span class="text-xs text-slate-400">ROOM:</span>
+                    <span id="display-room-code" class="font-mono font-bold text-amber-400 tracking-widest">----</span>
+                    <button id="btn-copy-code" class="text-slate-400 hover:text-white transition" title="ルームコードをコピー">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <button id="btn-leave-room" class="text-xs bg-slate-800 hover:bg-red-900/60 border border-slate-700 hover:border-red-500/50 text-slate-300 hover:text-red-200 px-3 py-1.5 rounded-lg transition">
+                    退出
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 flex flex-col gap-6">
+
+        <!-- 1. ロビー画面 -->
+        <section id="screen-lobby" class="max-w-2xl w-full mx-auto my-auto py-4">
+            <div class="table-surface rounded-2xl p-6 sm:p-8">
+                <div class="text-center mb-7">
+                    <div class="inline-flex gap-2 mb-4">
+                        <div class="w-10 h-14 tile-card tile-red rounded-lg flex items-center justify-center font-black text-2xl">7</div>
+                        <div class="w-10 h-14 tile-card tile-yellow rounded-lg flex items-center justify-center font-black text-2xl">5</div>
+                        <div class="w-10 h-14 tile-card tile-blue rounded-lg flex items-center justify-center font-black text-2xl">2</div>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white">タギロン オンライン</h2>
+                    <p class="text-sm text-slate-400 mt-1">数字の色と位置を質問で推理し、相手や中央のタイルを当てよう！</p>
+                </div>
+
+                <!-- プレイヤー名入力 -->
+                <div class="mb-6">
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">プレイヤー名</label>
+                    <input type="text" id="input-player-name" maxlength="12" placeholder="例: たろう"
+                        class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500/30 transition">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                    <!-- ルーム作成 -->
+                    <div class="bg-slate-800/50 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-white flex items-center gap-2 mb-3">
+                                <i data-lucide="plus-circle" class="w-4 h-4 text-sky-400"></i>
+                                新規ルーム作成
+                            </h3>
+                            <label class="block text-xs text-slate-400 mb-1.5">プレイ人数</label>
+                            <div class="grid grid-cols-3 gap-1.5 mb-4">
+                                <button type="button" data-pcount="2" class="pcount-btn py-2 rounded-lg text-xs font-bold border bg-sky-600 border-sky-400 text-white transition">2人</button>
+                                <button type="button" data-pcount="3" class="pcount-btn py-2 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-400 hover:text-white transition">3人</button>
+                                <button type="button" data-pcount="4" class="pcount-btn py-2 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-400 hover:text-white transition">4人</button>
+                            </div>
+                        </div>
+                        <button id="btn-create-room" class="w-full py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold rounded-xl shadow-lg shadow-blue-900/40 transition active:scale-95">
+                            ルームを作成
+                        </button>
+                    </div>
+
+                    <!-- ルーム参加 -->
+                    <div class="bg-slate-800/50 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-white flex items-center gap-2 mb-3">
+                                <i data-lucide="log-in" class="w-4 h-4 text-emerald-400"></i>
+                                ルームに参加
+                            </h3>
+                            <label class="block text-xs text-slate-400 mb-1.5">4桁のルームコード</label>
+                            <input type="text" id="input-room-code" maxlength="4" placeholder="ABCD"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-2 text-center font-mono text-lg tracking-widest uppercase text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 mb-4">
+                        </div>
+                        <button id="btn-join-room" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-900/40 transition active:scale-95">
+                            参加する
+                        </button>
+                    </div>
+                </div>
+
+                <!-- オフライン / デモプレイ -->
+                <div class="bg-amber-950/20 border border-amber-500/30 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-left">
+                        <h3 class="text-sm font-bold text-amber-300 flex items-center gap-1.5">
+                            <i data-lucide="cpu" class="w-4 h-4"></i>
+                            オフライン・デモプレイ
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">選択した人数（2〜4人）でAI相手にすぐルールとUIを確認できます。</p>
+                    </div>
+                    <button id="btn-start-demo" class="whitespace-nowrap px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black text-xs rounded-xl shadow-lg transition active:scale-95">
+                        デモを開始
+                    </button>
+                </div>
+
+                <div class="mt-5 text-center">
+                    <p id="auth-status-text" class="text-[11px] text-slate-500">サーバー状態を確認中...</p>
+                    <p class="text-[10px] text-amber-400/80 mt-1">
+                        ※ オンライン対戦の注意：単一HTML＋クライアントSDK構成のため、開発者ツール等から他プレイヤーや中央タイルのデータを完全に隠蔽できません。公開対戦や大会では Cloud Functions / WebSocket サーバー側での秘密情報管理を推奨します。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 待機室画面 -->
+        <section id="screen-waiting" class="hidden max-w-2xl w-full mx-auto my-auto">
+            <div class="table-surface rounded-2xl p-6 sm:p-8 text-center">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold mb-3">
+                    プレイヤー待機中
+                </span>
+                <h2 class="text-xl sm:text-2xl font-black text-white mb-2">
+                    ルームコード: <span id="waiting-room-code" class="font-mono text-amber-400 tracking-widest">----</span>
+                </h2>
+                <p id="waiting-rule-desc" class="text-xs text-slate-400 mb-6"></p>
+
+                <div id="waiting-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8"></div>
+
+                <div id="host-start-area" class="hidden">
+                    <button id="btn-start-game" class="px-8 py-3.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-500 text-white font-black rounded-xl shadow-xl transition active:scale-95 text-base">
+                        ゲームを開始する！
+                    </button>
+                    <p id="waiting-hint-text" class="text-xs text-slate-400 mt-3"></p>
+                </div>
+                <div id="guest-wait-area" class="hidden">
+                    <div class="inline-flex items-center gap-2 text-sm text-slate-400">
+                        <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                        ホストがゲームを開始するのを待っています...
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. ゲーム画面 -->
+        <section id="screen-game" class="hidden flex flex-col gap-5">
+
+            <!-- ステータスバナー -->
+            <div class="table-surface rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="turn-indicator" class="w-3 h-3 rounded-full bg-slate-500"></div>
+                    <div>
+                        <p id="game-status-title" class="text-sm sm:text-base font-black text-white">読み込み中...</p>
+                        <p id="game-status-sub" class="text-[11px] text-slate-400"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="text-right hidden sm:block mr-2">
+                        <p class="text-[10px] text-slate-500 uppercase">山札残り / 場</p>
+                        <p id="deck-count" class="text-sm font-mono font-bold text-slate-300">0 / 0</p>
+                    </div>
+                    <button id="btn-open-declare" class="px-4 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-xs sm:text-sm rounded-xl shadow-lg shadow-red-900/40 flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="target" class="w-4 h-4"></i>
+                        宣言する！
+                    </button>
+                </div>
+            </div>
+
+            <!-- ボードエリア -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-8 flex flex-col gap-5">
+                    <div id="opponents-and-center-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+                    <div class="table-surface rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                                <i data-lucide="help-circle" class="w-4 h-4 text-sky-400"></i>
+                                質問カード（1枚選んで質問）
+                            </h3>
+                            <span id="question-turn-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400"></span>
+                        </div>
+                        <div id="market-questions" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+                    </div>
+
+                    <div class="bg-gradient-to-b from-slate-800/80 to-slate-900/95 border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+                        <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                                <h3 class="text-sm font-bold text-white">あなたの手札（左から小さい順 / 同数は赤→青）</h3>
+                            </div>
+                            <span id="my-eliminated-badge" class="hidden text-xs font-bold px-2 py-0.5 rounded bg-red-900/80 text-red-200 border border-red-500/50">宣言失敗（質問不可）</span>
+                        </div>
+                        <div id="my-tiles-container" class="flex justify-center gap-2 sm:gap-4 py-1"></div>
+                    </div>
+                </div>
+
+                <!-- ログエリア -->
+                <div class="lg:col-span-4 flex flex-col">
+                    <div class="table-surface rounded-2xl p-4 flex flex-col h-[420px] lg:h-full lg:min-h-[520px]">
+                        <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2 mb-3 pb-2 border-b border-slate-800">
+                            <i data-lucide="scroll-text" class="w-4 h-4 text-amber-400"></i>
+                            質問・回答ログ
+                        </h3>
+                        <div id="game-logs-container" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 推理メモエリア -->
+            <div class="table-surface rounded-2xl p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="edit-3" class="w-4 h-4 text-purple-400"></i>
+                        <h3 class="text-sm font-bold text-white">推理メモ＆チェックシート</h3>
+                        <span class="text-[10px] text-slate-500">（タップで状態切替・あなただけに表示）</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-[10px]">
+                        <span class="px-2 py-0.5 rounded memo-me border">自分</span>
+                        <span class="px-2 py-0.5 rounded memo-opp border">相手</span>
+                        <span class="px-2 py-0.5 rounded memo-center border">中央</span>
+                        <span class="px-2 py-0.5 rounded memo-exclude border">除外</span>
+                        <button id="btn-reset-memo" class="ml-1 text-slate-400 hover:text-white underline">リセット</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto pb-2">
+                    <div class="min-w-[540px] flex flex-col gap-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-8 text-xs font-black text-red-400">赤</span>
+                            <div id="memo-row-red" class="grid grid-cols-10 gap-1.5 flex-1"></div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-8 text-xs font-black text-blue-400">青</span>
+                            <div id="memo-row-blue" class="grid grid-cols-10 gap-1.5 flex-1"></div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-8 text-xs font-black text-amber-400">黄</span>
+                            <div id="memo-row-yellow" class="grid grid-cols-10 gap-1.5 flex-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <textarea id="memo-textarea" rows="2" placeholder="推理のメモを自由に書けます（例: 左から2番目は青の3か4っぽい）"
+                        class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none"></textarea>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- モーダル: 選択式質問 -->
+    <div id="modal-q-choice" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
+            <h3 class="text-lg font-black text-white mb-2">数字を選んでください</h3>
+            <p id="modal-q-choice-text" class="text-sm text-slate-400 mb-6"></p>
+            <div id="modal-q-choice-buttons" class="grid grid-cols-2 gap-3 mb-4"></div>
+            <button id="btn-cancel-q-choice" class="text-xs text-slate-400 hover:text-white underline">キャンセル</button>
+        </div>
+    </div>
+
+    <!-- モーダル: 宣言 -->
+    <div id="modal-declare" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 max-w-2xl w-full shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-lg font-black text-white flex items-center gap-2">
+                        <i data-lucide="target" class="w-5 h-5 text-rose-500"></i>
+                        <span id="declare-target-title">タイルの宣言</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">左から順番に「色」と「数字」をすべて指定してください。</p>
+                </div>
+                <button id="btn-close-declare" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="declare-slots-container" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-6"></div>
+
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 mb-5 text-xs text-amber-200">
+                ※ 宣言が間違っていた場合、3・4人戦では脱落（以後、質問不可・回答のみ継続）となります。慎重に選びましょう！
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button id="btn-cancel-declare" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm rounded-xl transition">
+                    戻る
+                </button>
+                <button id="btn-submit-declare" class="px-6 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white font-black text-sm rounded-xl shadow-lg transition active:scale-95">
+                    この内容で宣言する！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- モーダル: ゲーム終了 -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/50 rounded-2xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl text-center">
+            <div class="text-4xl mb-2">🏆</div>
+            <h2 id="gameover-title" class="text-2xl sm:text-3xl font-black text-amber-400 mb-2">ゲーム終了！</h2>
+            <p id="gameover-desc" class="text-sm text-slate-300 mb-6"></p>
+
+            <div id="gameover-reveal-area" class="space-y-4 mb-6 max-h-[42vh] overflow-y-auto px-2"></div>
+
+            <div class="flex justify-center gap-3">
+                <button id="btn-rematch" class="px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black rounded-xl shadow-lg transition active:scale-95">
+                    もう一度遊ぶ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK & ゲームロジック -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'tagiron-online-default';
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyBxVPXBeIM6OuSo-_blvB3axHI5LiW88EU",
+            authDomain: "tagiron-bd3dd.firebaseapp.com",
+            projectId: "tagiron-bd3dd",
+            storageBucket: "tagiron-bd3dd.firebasestorage.app",
+            messagingSenderId: "201469699592",
+            appId: "1:201469699592:web:14b750884205f736a113bd"
+        };
+        let firebaseConfig = defaultFirebaseConfig;
+        try {
+            if (rawConfig) firebaseConfig = JSON.parse(rawConfig);
+        } catch (e) {
+            firebaseConfig = defaultFirebaseConfig;
+        }
+
+        let app = null, db = null, auth = null;
+        let currentUser = null;
+        let firebaseReady = false;
+        let unsubscribeRoom = null;
+
+        let isDemoMode = false;
+        let currentRoomCode = null;
+        let currentRoomData = null;
+        let selectedPlayerCount = 2;
+        let isProcessingAction = false;
+        let memoStates = {};
+        let aiTimer = null;
+
+        const QUESTION_DECK_TEMPLATE = [
+            { id: 'q1',  text: '0はどこ？', type: 'pos', target: 0, shared: false },
+            { id: 'q2',  text: '1または2はどこ？', type: 'pos_choice', choices: [1, 2], shared: false },
+            { id: 'q3',  text: '3または4はどこ？', type: 'pos_choice', choices: [3, 4], shared: false },
+            { id: 'q4',  text: '5はどこ？', type: 'pos', target: 5, shared: false },
+            { id: 'q5',  text: '6または7はどこ？', type: 'pos_choice', choices: [6, 7], shared: false },
+            { id: 'q6',  text: '8または9はどこ？', type: 'pos_choice', choices: [8, 9], shared: false },
+            { id: 'q7',  text: '赤の数字タイルは何枚？', type: 'count_color', color: 'red', shared: false },
+            { id: 'q8',  text: '青の数字タイルは何枚？', type: 'count_color', color: 'blue', shared: false },
+            { id: 'q9',  text: '赤の数の合計は？', type: 'sum_color', color: 'red', shared: false },
+            { id: 'q10', text: '青の数の合計は？', type: 'sum_color', color: 'blue', shared: false },
+            { id: 'q11', text: '左から3枚の合計数は？', type: 'sum_left3', shared: false },
+            { id: 'q12', text: '中央の3枚の合計数は？', type: 'sum_center3', shared: false, excludeIn4P: true },
+            { id: 'q13', text: '右から3枚の合計数は？', type: 'sum_right3', shared: false },
+            { id: 'q14', text: 'すべての数の合計は？', type: 'sum_all', shared: false },
+            { id: 'q15', text: '一番大きい数 − 一番小さい数は？', type: 'diff_max_min', shared: false },
+            { id: 'q16', text: '奇数は何枚？', type: 'count_odd', shared: false },
+            { id: 'q17', text: '偶数は何枚？', type: 'count_even', shared: false },
+            { id: 'q18', text: '同じ数字のペアは何組？', type: 'count_pairs', shared: false },
+            { id: 'q19', text: '同じ色が連続で隣り合っているのはどこ？', type: 'adj_same_color', shared: false },
+            { id: 'q20', text: '連番になっているタイルはどこ？', type: 'adj_consecutive', shared: false },
+            { id: 'q21', text: '【共有情報カード】中央の数字タイルは5以上？4以下？', type: 'center_ge5_or_le4', shared: true, excludeIn4P: true }
+        ];
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 border-sky-500 text-sky-100',
+                success: 'bg-emerald-900 border-emerald-500 text-emerald-100',
+                error: 'bg-rose-900 border-rose-500 text-rose-100',
+                warn: 'bg-amber-900 border-amber-500 text-amber-100'
+            };
+            el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-xl pointer-events-auto transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        }
+
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function createTileDeck() {
+            const tiles = [];
+            for (let n = 0; n <= 9; n++) {
+                if (n === 5) {
+                    tiles.push({ num: 5, color: 'yellow' });
+                    tiles.push({ num: 5, color: 'yellow' });
+                } else {
+                    tiles.push({ num: n, color: 'red' });
+                    tiles.push({ num: n, color: 'blue' });
+                }
+            }
+            return shuffle(tiles);
+        }
+
+        function sortTiles(tiles) {
+            const colorOrder = { red: 0, yellow: 1, blue: 2 };
+            return [...tiles].sort((a, b) => {
+                if (a.num !== b.num) return a.num - b.num;
+                return colorOrder[a.color] - colorOrder[b.color];
+            });
+        }
+
+        function createQuestionDeck(maxPlayers) {
+            const filtered = maxPlayers === 4
+                ? QUESTION_DECK_TEMPLATE.filter(q => !q.excludeIn4P)
+                : [...QUESTION_DECK_TEMPLATE];
+            return shuffle(filtered);
+        }
+
+        function calculateAnswer(tiles, qCard, chosenValue = null) {
+            const n = tiles.length;
+            switch (qCard.type) {
+                case 'pos':
+                case 'pos_choice': {
+                    const target = qCard.type === 'pos' ? qCard.target : chosenValue;
+                    const pos = [];
+                    tiles.forEach((t, i) => {
+                        if (t.num === target) pos.push(`左から${i + 1}番目`);
+                    });
+                    return pos.length > 0 ? pos.join(' と ') : 'ありません';
+                }
+                case 'count_color':
+                    return `${tiles.filter(t => t.color === qCard.color).length}枚`;
+                case 'sum_color':
+                    return `${tiles.filter(t => t.color === qCard.color).reduce((s, t) => s + t.num, 0)}`;
+                case 'sum_left3':
+                    return `${tiles.slice(0, 3).reduce((s, t) => s + t.num, 0)}`;
+                case 'sum_center3':
+                    return `${tiles.slice(1, 4).reduce((s, t) => s + t.num, 0)}`;
+                case 'sum_right3':
+                    return `${tiles.slice(n - 3).reduce((s, t) => s + t.num, 0)}`;
+                case 'sum_all':
+                    return `${tiles.reduce((s, t) => s + t.num, 0)}`;
+                case 'diff_max_min': {
+                    const max = Math.max(...tiles.map(t => t.num));
+                    const min = Math.min(...tiles.map(t => t.num));
+                    return `${max - min}`;
+                }
+                case 'count_odd':
+                    return `${tiles.filter(t => t.num % 2 !== 0).length}枚`;
+                case 'count_even':
+                    return `${tiles.filter(t => t.num % 2 === 0).length}枚`;
+                case 'count_pairs': {
+                    const counts = {};
+                    tiles.forEach(t => counts[t.num] = (counts[t.num] || 0) + 1);
+                    const pairs = Object.values(counts).filter(c => c >= 2).length;
+                    return `${pairs}組`;
+                }
+                case 'adj_same_color': {
+                    const res = [];
+                    for (let i = 0; i < n - 1; i++) {
+                        if (tiles[i].color === tiles[i + 1].color) {
+                            res.push(`${i + 1}・${i + 2}番目`);
+                        }
+                    }
+                    return res.length > 0 ? res.join('、') : 'ありません';
+                }
+                case 'adj_consecutive': {
+                    const res = [];
+                    for (let i = 0; i < n - 1; i++) {
+                        if (tiles[i + 1].num - tiles[i].num === 1) {
+                            res.push(`${i + 1}・${i + 2}番目`);
+                        }
+                    }
+                    return res.length > 0 ? res.join('、') : 'ありません';
+                }
+                case 'center_ge5_or_le4': {
+                    const centerTile = tiles[2];
+                    if (!centerTile) return '該当なし';
+                    return centerTile.num >= 5 ? '5以上' : '4以下';
+                }
+                default:
+                    return '?';
+            }
+        }
+
+        function getRoomDocRef(code) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'tagiron_rooms', code);
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function showScreen(screenId) {
+            ['screen-lobby', 'screen-waiting', 'screen-game'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+            document.getElementById('header-room-info').classList.toggle('hidden', screenId === 'screen-lobby');
+        }
+
+        function leaveRoom() {
+            if (unsubscribeRoom) {
+                unsubscribeRoom();
+                unsubscribeRoom = null;
+            }
+            if (aiTimer) {
+                clearTimeout(aiTimer);
+                aiTimer = null;
+            }
+            isDemoMode = false;
+            isProcessingAction = false;
+            currentRoomCode = null;
+            currentRoomData = null;
+            ['modal-q-choice', 'modal-declare', 'modal-gameover'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            showScreen('screen-lobby');
+        }
+
+        function createTileElement(tile, index, size = 'md', isHidden = false) {
+            const sizeClasses = {
+                sm: 'w-9 sm:w-11 text-lg sm:text-xl rounded-lg',
+                md: 'w-12 sm:w-16 text-2xl sm:text-3xl rounded-xl',
+                lg: 'w-14 sm:w-20 text-3xl sm:text-4xl rounded-xl'
+            };
+            const wrap = document.createElement('div');
+            wrap.className = 'flex flex-col items-center gap-1';
+
+            const card = document.createElement('div');
+            if (isHidden) {
+                card.className = `tile-card tile-back ${sizeClasses[size]} flex items-center justify-center`;
+                const q = document.createElement('span');
+                q.className = 'text-slate-500 font-black text-xs sm:text-sm';
+                q.textContent = '?';
+                card.appendChild(q);
+            } else {
+                const colorClass = tile.color === 'red' ? 'tile-red' : tile.color === 'blue' ? 'tile-blue' : 'tile-yellow';
+                card.className = `tile-card ${colorClass} ${sizeClasses[size]} flex items-center justify-center font-black select-none`;
+                card.textContent = String(tile.num);
+            }
+
+            const idxSpan = document.createElement('span');
+            idxSpan.className = `text-[10px] font-bold ${isHidden ? 'text-slate-500' : 'text-slate-400'}`;
+            idxSpan.textContent = String(index + 1);
+
+            wrap.appendChild(card);
+            wrap.appendChild(idxSpan);
+            return wrap;
+        }
+
+        function initMemoSheet() {
+            const states = ['memo-none', 'memo-me', 'memo-opp', 'memo-center', 'memo-exclude'];
+            const renderRow = (containerId, color, nums) => {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                for (let n = 0; n <= 9; n++) {
+                    if (!nums.includes(n)) {
+                        container.appendChild(document.createElement('div'));
+                        continue;
+                    }
+                    const key = `${color}_${n}`;
+                    if (memoStates[key] === undefined) memoStates[key] = 0;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `py-1.5 rounded-lg border text-xs font-black transition ${states[memoStates[key]]}`;
+                    btn.textContent = String(n);
+                    btn.onclick = () => {
+                        memoStates[key] = (memoStates[key] + 1) % states.length;
+                        btn.className = `py-1.5 rounded-lg border text-xs font-black transition ${states[memoStates[key]]}`;
+                    };
+                    container.appendChild(btn);
+                }
+            };
+            renderRow('memo-row-red', 'red', [0, 1, 2, 3, 4, 6, 7, 8, 9]);
+            renderRow('memo-row-blue', 'blue', [0, 1, 2, 3, 4, 6, 7, 8, 9]);
+
+            const yContainer = document.getElementById('memo-row-yellow');
+            yContainer.innerHTML = '';
+            for (let n = 0; n <= 9; n++) {
+                if (n === 5 || n === 6) {
+                    const key = n === 5 ? 'yellow_5_a' : 'yellow_5_b';
+                    if (memoStates[key] === undefined) memoStates[key] = 0;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `py-1.5 rounded-lg border text-xs font-black transition ${states[memoStates[key]]}`;
+                    btn.textContent = n === 5 ? '5①' : '5②';
+                    btn.onclick = () => {
+                        memoStates[key] = (memoStates[key] + 1) % states.length;
+                        btn.className = `py-1.5 rounded-lg border text-xs font-black transition ${states[memoStates[key]]}`;
+                    };
+                    yContainer.appendChild(btn);
+                } else {
+                    yContainer.appendChild(document.createElement('div'));
+                }
+            }
+        }
+
+        function subscribeToRoom(code) {
+            if (unsubscribeRoom) unsubscribeRoom();
+            isDemoMode = false;
+            currentRoomCode = code;
+            document.getElementById('mode-badge').textContent = 'ONLINE';
+            document.getElementById('display-room-code').textContent = code;
+            document.getElementById('waiting-room-code').textContent = code;
+
+            unsubscribeRoom = onSnapshot(getRoomDocRef(code), (snap) => {
+                if (!snap.exists()) {
+                    showToast('ルームが見つかりません。', 'error');
+                    leaveRoom();
+                    return;
+                }
+                currentRoomData = snap.data();
+                renderApp();
+            }, (err) => {
+                console.error(err);
+                showToast('通信エラーが発生しました。', 'error');
+            });
+        }
+
+        function renderApp() {
+            if (!currentRoomData || !currentUser) return;
+            const r = currentRoomData;
+            if (r.status === 'waiting') {
+                showScreen('screen-waiting');
+                renderWaitingRoom(r);
+            } else {
+                showScreen('screen-game');
+                renderGameScreen(r);
+            }
+        }
+
+        function renderWaitingRoom(r) {
+            const rules = {
+                2: '2人戦：各自5枚。相手のタイルを先に当てた方が勝利！（先攻正解時は後攻にラストチャンス）',
+                3: '3人戦：各自5枚＋中央5枚。中央を当てた方が勝利！宣言失敗で脱落。',
+                4: '4人戦：各自4枚＋中央4枚。全員回答＆特定2枚の質問カードを除外！宣言失敗で脱落。'
+            };
+            document.getElementById('waiting-rule-desc').textContent = rules[r.maxPlayers] || '';
+
+            const list = document.getElementById('waiting-players-list');
+            list.innerHTML = '';
+            for (let i = 0; i < r.maxPlayers; i++) {
+                const p = r.players[i];
+                const div = document.createElement('div');
+                if (p) {
+                    div.className = 'bg-slate-800 border border-slate-600 rounded-xl p-3 flex items-center justify-between';
+                    const left = document.createElement('div');
+                    left.className = 'flex items-center gap-2.5';
+
+                    const avatar = document.createElement('div');
+                    avatar.className = 'w-8 h-8 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-black text-white text-sm';
+                    avatar.textContent = (p.name || '?').charAt(0);
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'font-bold text-white text-sm';
+                    nameSpan.textContent = p.name;
+
+                    left.appendChild(avatar);
+                    left.appendChild(nameSpan);
+
+                    const badge = document.createElement('span');
+                    if (p.id === r.hostId) {
+                        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40';
+                        badge.textContent = 'HOST';
+                    } else {
+                        badge.className = 'text-[10px] text-emerald-400 font-bold';
+                        badge.textContent = '準備OK';
+                    }
+                    div.appendChild(left);
+                    div.appendChild(badge);
+                } else {
+                    div.className = 'bg-slate-900/50 border border-dashed border-slate-700 rounded-xl p-3 flex items-center justify-center text-slate-500 text-xs';
+                    div.textContent = '参加待ち...';
+                }
+                list.appendChild(div);
+            }
+
+            const isHost = currentUser.uid === r.hostId;
+            document.getElementById('host-start-area').classList.toggle('hidden', !isHost);
+            document.getElementById('guest-wait-area').classList.toggle('hidden', isHost);
+
+            if (isHost) {
+                const ready = r.players.length === r.maxPlayers;
+                document.getElementById('btn-start-game').disabled = !ready;
+                document.getElementById('waiting-hint-text').textContent = ready
+                    ? '全員揃いました！ゲームを開始できます。'
+                    : `あと ${r.maxPlayers - r.players.length} 人の参加を待っています...`;
+            }
+        }
+
+        function renderGameScreen(r) {
+            const myIndex = r.players.findIndex(p => p.id === currentUser.uid);
+            const me = r.players[myIndex];
+            const isMyTurn = r.turnIndex === myIndex && r.status === 'playing';
+            const turnPlayer = r.players[r.turnIndex];
+            const isLastChance = r.lastChancePlayerId === currentUser.uid;
+            const isAlreadyRanked = (r.rankings || []).some(x => x.id === currentUser.uid);
+
+            const ind = document.getElementById('turn-indicator');
+            const title = document.getElementById('game-status-title');
+            const sub = document.getElementById('game-status-sub');
+
+            if (r.status === 'finished') {
+                ind.className = 'w-3 h-3 rounded-full bg-amber-400';
+                title.textContent = 'ゲーム終了！';
+                sub.textContent = r.resultMessage || '';
+                openGameOverModal(r);
+            } else if (r.lastChancePlayerId) {
+                document.getElementById('modal-gameover').classList.add('hidden');
+                ind.className = 'w-3 h-3 rounded-full bg-rose-500 animate-ping';
+                if (isLastChance) {
+                    title.textContent = 'ラストチャンス！';
+                    sub.textContent = '先攻が正解しました！あなたの宣言が当たれば引き分けです。';
+                } else {
+                    title.textContent = '後攻のラストチャンス待ち...';
+                    sub.textContent = '相手が正解すれば引き分けになります。';
+                }
+            } else {
+                document.getElementById('modal-gameover').classList.add('hidden');
+                if (isMyTurn) {
+                    ind.className = 'w-3 h-3 rounded-full bg-emerald-400 animate-pulse';
+                    title.textContent = 'あなたの番です！';
+                    sub.textContent = me?.eliminated
+                        ? '宣言失敗中のため質問できません。'
+                        : '質問カードを1枚選ぶか、「宣言する！」ボタンを押してください。';
+                } else {
+                    ind.className = 'w-3 h-3 rounded-full bg-sky-400';
+                    title.textContent = `${turnPlayer?.name || '---'} の番です`;
+                    sub.textContent = r.maxPlayers >= 3
+                        ? '3・4人戦では自分の番以外でも宣言できます（1回のみ）。'
+                        : '相手が質問または宣言を選んでいます...';
+                }
+            }
+
+            document.getElementById('deck-count').textContent = `${(r.qDeck || []).length} / ${(r.qMarket || []).length}`;
+
+            const btnDeclare = document.getElementById('btn-open-declare');
+            const canDeclare = r.status === 'playing' && !me?.eliminated && !isAlreadyRanked && !isProcessingAction && (
+                r.maxPlayers === 2 ? (isMyTurn || isLastChance) : true
+            );
+            btnDeclare.disabled = !canDeclare;
+
+            document.getElementById('my-eliminated-badge').classList.toggle('hidden', !me?.eliminated);
+
+            const oppArea = document.getElementById('opponents-and-center-area');
+            oppArea.innerHTML = '';
+
+            if (r.maxPlayers >= 3) {
+                const centerCard = document.createElement('div');
+                centerCard.className = 'bg-amber-950/25 border border-amber-500/40 rounded-2xl p-3 flex flex-col items-center';
+                const cTitle = document.createElement('div');
+                cTitle.className = 'text-xs font-black text-amber-400 mb-2 flex items-center gap-1.5';
+                cTitle.textContent = '★ 中央の伏せタイル（ターゲット）';
+                const cRow = document.createElement('div');
+                cRow.className = 'flex gap-1.5 sm:gap-2';
+                (r.centerTiles || []).forEach((t, i) => {
+                    cRow.appendChild(createTileElement(t, i, 'sm', r.status !== 'finished'));
+                });
+                centerCard.appendChild(cTitle);
+                centerCard.appendChild(cRow);
+                oppArea.appendChild(centerCard);
+            }
+
+            r.players.forEach((p, idx) => {
+                if (idx === myIndex) return;
+                const isHisTurn = r.turnIndex === idx && r.status === 'playing';
+                const card = document.createElement('div');
+                card.className = `bg-slate-900/75 border ${isHisTurn ? 'border-sky-400 shadow-lg shadow-sky-900/30' : 'border-slate-800'} rounded-2xl p-3 flex flex-col items-center`;
+
+                const header = document.createElement('div');
+                header.className = 'w-full flex items-center justify-between mb-2 px-1';
+                const nameWrap = document.createElement('span');
+                nameWrap.className = 'text-xs font-bold text-slate-200 flex items-center gap-1.5';
+                if (isHisTurn) {
+                    const dot = document.createElement('span');
+                    dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+                    nameWrap.appendChild(dot);
+                }
+                nameWrap.appendChild(document.createTextNode(p.name));
+                header.appendChild(nameWrap);
+
+                if (p.eliminated) {
+                    const elBadge = document.createElement('span');
+                    elBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-red-900/60 text-red-300';
+                    elBadge.textContent = '脱落';
+                    header.appendChild(elBadge);
+                }
+
+                const tRow = document.createElement('div');
+                tRow.className = 'flex gap-1.5 sm:gap-2';
+                (p.tiles || []).forEach((t, i) => {
+                    tRow.appendChild(createTileElement(t, i, 'sm', r.status !== 'finished'));
+                });
+
+                card.appendChild(header);
+                card.appendChild(tRow);
+                oppArea.appendChild(card);
+            });
+
+            const market = document.getElementById('market-questions');
+            const badge = document.getElementById('question-turn-badge');
+            const canAsk = r.status === 'playing' && isMyTurn && !me?.eliminated && !isAlreadyRanked && !r.lastChancePlayerId && !isProcessingAction;
+            badge.textContent = canAsk ? '選択できます' : '待機中';
+            badge.className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full ${canAsk ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-500'}`;
+
+            market.innerHTML = '';
+            (r.qMarket || []).forEach((q, idx) => {
+                const isAllShared = r.maxPlayers === 4 || q.shared;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = !canAsk;
+                btn.className = `q-card ${isAllShared ? 'q-card-shared' : ''} rounded-xl p-3 text-left flex flex-col justify-between min-h-[82px] disabled:opacity-50 disabled:cursor-not-allowed`;
+
+                const qText = document.createElement('span');
+                qText.className = `text-xs font-bold ${isAllShared ? 'text-amber-300' : 'text-slate-100'} leading-snug`;
+                qText.textContent = q.text;
+
+                const foot = document.createElement('div');
+                foot.className = 'flex items-center justify-between mt-2 w-full';
+                const tag = document.createElement('span');
+                tag.className = `text-[10px] ${isAllShared ? 'text-amber-500 font-bold' : 'text-slate-500'}`;
+                tag.textContent = isAllShared ? '全員回答' : (q.type === 'pos_choice' ? '選択式' : '通常');
+
+                const arrow = document.createElement('span');
+                arrow.className = 'text-slate-500 text-xs';
+                arrow.textContent = '›';
+
+                foot.appendChild(tag);
+                foot.appendChild(arrow);
+                btn.appendChild(qText);
+                btn.appendChild(foot);
+                btn.onclick = () => onSelectQuestionCard(idx, q);
+                market.appendChild(btn);
+            });
+
+            if ((r.qMarket || []).length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'col-span-full text-center text-xs text-slate-500 py-6';
+                empty.textContent = '質問カードはすべて使い切りました。';
+                market.appendChild(empty);
+            }
+
+            const myContainer = document.getElementById('my-tiles-container');
+            myContainer.innerHTML = '';
+            (me?.tiles || []).forEach((t, i) => {
+                myContainer.appendChild(createTileElement(t, i, 'lg', false));
+            });
+
+            const logContainer = document.getElementById('game-logs-container');
+            logContainer.innerHTML = '';
+            if (!r.logs || r.logs.length === 0) {
+                const p = document.createElement('p');
+                p.className = 'text-slate-500 text-center py-8';
+                p.textContent = 'ゲーム開始！質問カードを選んで推理を進めましょう。';
+                logContainer.appendChild(p);
+            } else {
+                r.logs.forEach(l => {
+                    if (l.type === 'system') {
+                        const d = document.createElement('div');
+                        d.className = 'bg-slate-800/60 border border-slate-700/60 rounded-lg px-3 py-2 text-slate-300 text-[11px] font-medium';
+                        d.textContent = l.text;
+                        logContainer.appendChild(d);
+                    } else if (l.type === 'declare') {
+                        const d = document.createElement('div');
+                        d.className = 'bg-rose-950/50 border border-rose-500/40 rounded-lg px-3 py-2 text-rose-200 text-[11px] font-bold';
+                        d.textContent = l.text;
+                        logContainer.appendChild(d);
+                    } else {
+                        const card = document.createElement('div');
+                        card.className = 'bg-slate-800/80 border border-slate-700 rounded-xl p-2.5';
+
+                        const top = document.createElement('div');
+                        top.className = 'flex items-center justify-between mb-1';
+                        const asker = document.createElement('span');
+                        asker.className = 'font-bold text-sky-400';
+                        asker.textContent = `${l.asker} の質問`;
+                        top.appendChild(asker);
+
+                        if (l.shared) {
+                            const sBadge = document.createElement('span');
+                            sBadge.className = 'text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold';
+                            sBadge.textContent = '共有情報';
+                            top.appendChild(sBadge);
+                        }
+
+                        const qDiv = document.createElement('div');
+                        qDiv.className = 'text-white font-bold mb-1.5';
+                        qDiv.textContent = `「${l.question}」`;
+
+                        const ansList = document.createElement('div');
+                        ansList.className = 'space-y-1 pl-2 border-l-2 border-slate-600';
+                        (l.answers || []).forEach(a => {
+                            const row = document.createElement('div');
+                            row.className = 'text-slate-300';
+                            const nm = document.createElement('span');
+                            nm.className = 'text-slate-400 font-bold';
+                            nm.textContent = `${a.name}: `;
+                            const val = document.createElement('span');
+                            val.className = 'text-amber-300 font-black';
+                            val.textContent = a.answer;
+                            row.appendChild(nm);
+                            row.appendChild(val);
+                            ansList.appendChild(row);
+                        });
+
+                        card.appendChild(top);
+                        card.appendChild(qDiv);
+                        card.appendChild(ansList);
+                        logContainer.appendChild(card);
+                    }
+                });
+                logContainer.scrollTop = logContainer.scrollHeight;
+            }
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function onSelectQuestionCard(marketIdx, qCard) {
+            if (isProcessingAction) return;
+            if (qCard.type === 'pos_choice') {
+                document.getElementById('modal-q-choice-text').textContent = `「${qCard.text}」どちらの数字を聞きますか？`;
+                const btnBox = document.getElementById('modal-q-choice-buttons');
+                btnBox.innerHTML = '';
+                qCard.choices.forEach(num => {
+                    const b = document.createElement('button');
+                    b.className = 'py-3 bg-sky-600 hover:bg-sky-500 text-white font-black text-xl rounded-xl shadow-lg transition';
+                    b.textContent = String(num);
+                    b.onclick = () => {
+                        document.getElementById('modal-q-choice').classList.add('hidden');
+                        executeQuestion(marketIdx, qCard.id, num);
+                    };
+                    btnBox.appendChild(b);
+                });
+                document.getElementById('modal-q-choice').classList.remove('hidden');
+            } else {
+                executeQuestion(marketIdx, qCard.id, null);
+            }
+        }
+
+        function applyQuestionToState(r, actorId, marketIdx, expectedCardId, chosenValue) {
+            if (r.status !== 'playing') throw new Error('ゲームは進行中ではありません。');
+            if (r.lastChancePlayerId) throw new Error('ラストチャンスの宣言待ちです。');
+
+            const myIndex = r.players.findIndex(p => p.id === actorId);
+            if (myIndex === -1) throw new Error('プレイヤー情報が見つかりません。');
+            if (r.turnIndex !== myIndex) throw new Error('あなたの手番ではありません。');
+
+            const me = r.players[myIndex];
+            if (me.eliminated) throw new Error('脱落しているため質問できません。');
+
+            const qCard = (r.qMarket || [])[marketIdx];
+            if (!qCard || qCard.id !== expectedCardId) {
+                throw new Error('質問カードの状態が更新されました。もう一度選び直してください。');
+            }
+
+            const isShared = r.maxPlayers === 4 || qCard.shared;
+            const answers = [];
+            r.players.forEach((p, idx) => {
+                if (isShared || idx !== myIndex) {
+                    answers.push({
+                        name: p.name,
+                        answer: calculateAnswer(p.tiles, qCard, chosenValue)
+                    });
+                }
+            });
+
+            const qLabel = chosenValue !== null ? `${chosenValue}はどこ？` : qCard.text;
+            const newLogs = [...(r.logs || []), {
+                type: 'question',
+                asker: me.name,
+                question: qLabel,
+                shared: isShared,
+                answers
+            }];
+
+            const newMarket = [...r.qMarket];
+            const newDeck = [...(r.qDeck || [])];
+            if (newDeck.length > 0) {
+                newMarket[marketIdx] = newDeck.shift();
+            } else {
+                newMarket.splice(marketIdx, 1);
+            }
+
+            if (newDeck.length === 0 && newMarket.length === 0) {
+                newLogs.push({
+                    type: 'system',
+                    text: '🃏 質問カードをすべて使い切りました！正解者なしのため引き分けです。'
+                });
+                return {
+                    ...r,
+                    qMarket: newMarket,
+                    qDeck: newDeck,
+                    logs: newLogs,
+                    status: 'finished',
+                    resultMessage: '質問カード切れのため引き分け！'
+                };
+            }
+
+            const nextTurn = findNextActiveTurn(r.players, r.turnIndex, r.rankings || []);
+
+            return {
+                ...r,
+                qMarket: newMarket,
+                qDeck: newDeck,
+                logs: newLogs,
+                turnIndex: nextTurn
+            };
+        }
+
+        async function executeQuestion(marketIdx, expectedCardId, chosenValue) {
+            if (isProcessingAction) return;
+            isProcessingAction = true;
+            if (currentRoomData) renderGameScreen(currentRoomData);
+
+            try {
+                if (isDemoMode) {
+                    currentRoomData = applyQuestionToState(currentRoomData, currentUser.uid, marketIdx, expectedCardId, chosenValue);
+                    renderGameScreen(currentRoomData);
+                    scheduleDemoAI();
+                } else {
+                    const ref = getRoomDocRef(currentRoomCode);
+                    await runTransaction(db, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('ルームが見つかりません。');
+                        const nextState = applyQuestionToState(snap.data(), currentUser.uid, marketIdx, expectedCardId, chosenValue);
+                        tx.update(ref, {
+                            qMarket: nextState.qMarket,
+                            qDeck: nextState.qDeck,
+                            logs: nextState.logs,
+                            turnIndex: nextState.turnIndex,
+                            status: nextState.status,
+                            resultMessage: nextState.resultMessage || ''
+                        });
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+                showToast(e.message || '送信に失敗しました。', 'error');
+            } finally {
+                isProcessingAction = false;
+                if (currentRoomData && currentRoomData.status === 'playing') renderGameScreen(currentRoomData);
+            }
+        }
+
+        function openDeclareModal() {
+            const r = currentRoomData;
+            const count = r.maxPlayers === 4 ? 4 : 5;
+            document.getElementById('declare-target-title').textContent =
+                r.maxPlayers === 2 ? '相手のタイルを宣言！' : '中央の伏せタイルを宣言！';
+
+            const container = document.getElementById('declare-slots-container');
+            container.innerHTML = '';
+            container.className = `grid grid-cols-2 ${count === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-2.5 mb-6`;
+
+            for (let i = 0; i < count; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'bg-slate-800 border border-slate-700 rounded-xl p-2.5 flex flex-col gap-2';
+
+                const lbl = document.createElement('span');
+                lbl.className = 'text-xs font-bold text-slate-400 text-center';
+                lbl.textContent = `左から ${i + 1} 番目`;
+
+                const selColor = document.createElement('select');
+                selColor.id = `dec-color-${i}`;
+                selColor.className = 'w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-xs font-bold text-white';
+                [['red', '赤'], ['blue', '青'], ['yellow', '黄 (5のみ)']].forEach(([v, txt]) => {
+                    const opt = document.createElement('option');
+                    opt.value = v;
+                    opt.textContent = txt;
+                    selColor.appendChild(opt);
+                });
+
+                const selNum = document.createElement('select');
+                selNum.id = `dec-num-${i}`;
+                selNum.className = 'w-full bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-sm font-black text-white';
+                for (let n = 0; n <= 9; n++) {
+                    const opt = document.createElement('option');
+                    opt.value = String(n);
+                    opt.textContent = String(n);
+                    selNum.appendChild(opt);
+                }
+
+                selNum.addEventListener('change', () => {
+                    if (selNum.value === '5') selColor.value = 'yellow';
+                    else if (selColor.value === 'yellow') selColor.value = 'red';
+                });
+                selColor.addEventListener('change', () => {
+                    if (selColor.value === 'yellow') selNum.value = '5';
+                });
+
+                slot.appendChild(lbl);
+                slot.appendChild(selColor);
+                slot.appendChild(selNum);
+                container.appendChild(slot);
+            }
+            document.getElementById('modal-declare').classList.remove('hidden');
+        }
+
+        function openGameOverModal(r) {
+            document.getElementById('gameover-desc').textContent = r.resultMessage || '';
+            const reveal = document.getElementById('gameover-reveal-area');
+            reveal.innerHTML = '';
+
+            if (Array.isArray(r.rankings) && r.rankings.length > 0) {
+                const rankBox = document.createElement('div');
+                rankBox.className = 'bg-slate-800/90 border border-amber-500/40 rounded-xl p-3 text-left';
+                const rTitle = document.createElement('p');
+                rTitle.className = 'text-xs font-black text-amber-400 mb-1.5';
+                rTitle.textContent = '確定順位';
+                rankBox.appendChild(rTitle);
+
+                r.rankings.forEach((entry, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'text-xs text-slate-100 font-bold py-0.5';
+                    row.textContent = `${idx + 1}位: ${entry.name}`;
+                    rankBox.appendChild(row);
+                });
+                reveal.appendChild(rankBox);
+            }
+
+            if (r.maxPlayers >= 3) {
+                const box = document.createElement('div');
+                box.className = 'bg-amber-950/30 border border-amber-500/40 rounded-xl p-3';
+                const p = document.createElement('p');
+                p.className = 'text-xs font-bold text-amber-400 mb-2';
+                p.textContent = '中央の伏せタイル（正解）';
+                const row = document.createElement('div');
+                row.className = 'flex justify-center gap-2';
+                (r.centerTiles || []).forEach((t, i) => row.appendChild(createTileElement(t, i, 'sm', false)));
+                box.appendChild(p);
+                box.appendChild(row);
+                reveal.appendChild(box);
+            }
+
+            r.players.forEach(pl => {
+                const box = document.createElement('div');
+                box.className = 'bg-slate-800/80 border border-slate-700 rounded-xl p-3';
+                const p = document.createElement('p');
+                p.className = 'text-xs font-bold text-white mb-2';
+                p.textContent = `${pl.name} のタイル${pl.eliminated ? '（脱落）' : ''}`;
+                const row = document.createElement('div');
+                row.className = 'flex justify-center gap-2';
+                (pl.tiles || []).forEach((t, i) => row.appendChild(createTileElement(t, i, 'sm', false)));
+                box.appendChild(p);
+                box.appendChild(row);
+                reveal.appendChild(box);
+            });
+
+            document.getElementById('modal-gameover').classList.remove('hidden');
+        }
+
+        function findNextActiveTurn(players, startIndex, rankings = []) {
+            const rankedIds = new Set((rankings || []).map(x => x.id));
+            let nextTurn = (startIndex + 1) % players.length;
+            let safety = 0;
+            while (
+                safety < players.length &&
+                (players[nextTurn].eliminated || rankedIds.has(players[nextTurn].id))
+            ) {
+                nextTurn = (nextTurn + 1) % players.length;
+                safety++;
+            }
+            return nextTurn;
+        }
+
+        function isRankingComplete(maxPlayers, rankings, players) {
+            const aliveUnranked = players.filter(p => !p.eliminated && !(rankings || []).some(x => x.id === p.id));
+            if (aliveUnranked.length === 0) return true;
+            if (maxPlayers === 3 && rankings.length >= 2) return true;
+            if (maxPlayers === 4 && rankings.length >= 3) return true;
+            return false;
+        }
+
+        function buildAiGuess(targetTiles, shouldBeCorrect) {
+            if (shouldBeCorrect) {
+                return targetTiles.map(t => ({ color: t.color, num: t.num }));
+            }
+            const guess = targetTiles.map(t => ({ color: t.color, num: t.num }));
+            const idx = Math.floor(Math.random() * guess.length);
+            const altNum = (guess[idx].num + 1) % 10;
+            guess[idx] = {
+                num: altNum,
+                color: altNum === 5 ? 'yellow' : (guess[idx].color === 'yellow' ? 'red' : guess[idx].color)
+            };
+            return guess;
+        }
+
+        function applyDeclareToState(r, actorId, guess) {
+            if (r.status !== 'playing') throw new Error('ゲームはすでに終了しています。');
+            const myIndex = r.players.findIndex(p => p.id === actorId);
+            if (myIndex === -1) throw new Error('プレイヤー情報が見つかりません。');
+            const me = r.players[myIndex];
+            if (me.eliminated) throw new Error('すでに脱落しています。');
+
+            const existingRankings = Array.isArray(r.rankings) ? [...r.rankings] : [];
+            if (existingRankings.some(x => x.id === actorId)) {
+                throw new Error('すでに順位が確定しています。');
+            }
+
+            if (r.maxPlayers === 2) {
+                const isLastChance = r.lastChancePlayerId === actorId;
+                if (r.turnIndex !== myIndex && !isLastChance) {
+                    throw new Error('あなたの手番ではありません。');
+                }
+            }
+
+            const targetTiles = r.maxPlayers === 2
+                ? r.players.find((_, idx) => idx !== myIndex).tiles
+                : r.centerTiles;
+
+            const isCorrect = targetTiles.length === guess.length &&
+                targetTiles.every((t, i) => t.color === guess[i].color && t.num === guess[i].num);
+
+            const newLogs = [...(r.logs || [])];
+            const next = { ...r, logs: newLogs, rankings: existingRankings };
+
+            if (r.maxPlayers === 2) {
+                if (r.lastChancePlayerId === actorId) {
+                    if (isCorrect) {
+                        newLogs.push({ type: 'declare', text: `🎉 ${me.name} がラストチャンスで正解！引き分けです！` });
+                        next.status = 'finished';
+                        next.resultMessage = '双方正解のため引き分け！';
+                    } else {
+                        const opp = r.players.find((_, idx) => idx !== myIndex);
+                        newLogs.push({ type: 'declare', text: `💥 ${me.name} のラストチャンスは失敗！${opp.name} の勝利！` });
+                        next.status = 'finished';
+                        next.rankings = [{ id: opp.id, name: opp.name }];
+                        next.resultMessage = `${opp.name} の勝利！`;
+                    }
+                    next.lastChancePlayerId = null;
+                } else {
+                    if (isCorrect) {
+                        if (myIndex === 0) {
+                            newLogs.push({ type: 'declare', text: `🎯 ${me.name}（先攻）が完全正解！後攻にラストチャンスが与えられます！` });
+                            next.lastChancePlayerId = r.players[1].id;
+                            next.turnIndex = 1;
+                        } else {
+                            newLogs.push({ type: 'declare', text: `🏆 ${me.name} が完全正解！勝利しました！` });
+                            next.status = 'finished';
+                            next.rankings = [{ id: me.id, name: me.name }];
+                            next.resultMessage = `${me.name} の勝利！`;
+                        }
+                    } else {
+                        newLogs.push({ type: 'declare', text: `❌ ${me.name} の宣言はハズレでした！` });
+                        next.turnIndex = (myIndex + 1) % 2;
+                    }
+                }
+            } else {
+                if (isCorrect) {
+                    next.rankings.push({ id: me.id, name: me.name });
+                    const rankNum = next.rankings.length;
+                    newLogs.push({ type: 'declare', text: `🎯 ${me.name} が中央のタイルを正解！${rankNum}位が確定しました！` });
+
+                    if (isRankingComplete(r.maxPlayers, next.rankings, r.players)) {
+                        next.status = 'finished';
+                        next.resultMessage = next.rankings.map((x, i) => `${i + 1}位: ${x.name}`).join(' / ');
+                        newLogs.push({ type: 'system', text: `🏁 全順位が確定しました！(${next.resultMessage})` });
+                    } else if (myIndex === r.turnIndex) {
+                        next.turnIndex = findNextActiveTurn(r.players, myIndex, next.rankings);
+                    }
+                } else {
+                    const updatedPlayers = [...r.players];
+                    updatedPlayers[myIndex] = { ...me, eliminated: true };
+                    next.players = updatedPlayers;
+                    newLogs.push({ type: 'declare', text: `❌ ${me.name} の宣言はハズレ！脱落しました（以後、質問不可・回答のみ継続）。` });
+
+                    const aliveUnranked = updatedPlayers.filter(
+                        p => !p.eliminated && !next.rankings.some(x => x.id === p.id)
+                    );
+
+                    if (aliveUnranked.length === 0 || isRankingComplete(r.maxPlayers, next.rankings, updatedPlayers)) {
+                        next.status = 'finished';
+                        if (next.rankings.length > 0) {
+                            next.resultMessage = next.rankings.map((x, i) => `${i + 1}位: ${x.name}`).join(' / ');
+                            newLogs.push({ type: 'system', text: `🏁 順位確定によりゲーム終了！(${next.resultMessage})` });
+                        } else {
+                            next.resultMessage = '全員脱落のためゲーム終了！';
+                            newLogs.push({ type: 'system', text: '全員が脱落したためゲーム終了です。' });
+                        }
+                    } else if (r.turnIndex === myIndex) {
+                        next.turnIndex = findNextActiveTurn(updatedPlayers, myIndex, next.rankings);
+                    }
+                }
+            }
+            return next;
+        }
+
+        function scheduleDemoAI() {
+            if (aiTimer) clearTimeout(aiTimer);
+            const r = currentRoomData;
+            if (!isDemoMode || !r || r.status !== 'playing') return;
+
+            if (r.maxPlayers === 2 && r.lastChancePlayerId && r.lastChancePlayerId !== currentUser.uid) {
+                const lcPlayer = r.players.find(p => p.id === r.lastChancePlayerId);
+                if (!lcPlayer) return;
+                aiTimer = setTimeout(() => {
+                    if (!currentRoomData || currentRoomData.status !== 'playing') return;
+                    const opp = currentRoomData.players.find(p => p.id !== lcPlayer.id);
+                    const guess = buildAiGuess(opp.tiles, Math.random() < 0.65);
+                    try {
+                        currentRoomData = applyDeclareToState(currentRoomData, lcPlayer.id, guess);
+                        renderGameScreen(currentRoomData);
+                        scheduleDemoAI();
+                    } catch (e) {
+                        console.error(e);
+                    }
+                }, 900);
+                return;
+            }
+
+            const turnPlayer = r.players[r.turnIndex];
+            if (!turnPlayer || turnPlayer.id === currentUser.uid) return;
+
+            aiTimer = setTimeout(() => {
+                if (!currentRoomData || currentRoomData.status !== 'playing') return;
+                const cur = currentRoomData;
+                const actor = cur.players[cur.turnIndex];
+                if (!actor || actor.id === currentUser.uid) return;
+
+                const turnCount = (cur.logs || []).filter(l => l.type === 'question').length;
+                const shouldDeclare = !actor.eliminated && turnCount >= (cur.maxPlayers * 2) && Math.random() < 0.35;
+
+                if (shouldDeclare) {
+                    const targetTiles = cur.maxPlayers === 2
+                        ? cur.players.find(p => p.id !== actor.id).tiles
+                        : cur.centerTiles;
+                    const guess = buildAiGuess(targetTiles, Math.random() < 0.45);
+                    try {
+                        currentRoomData = applyDeclareToState(cur, actor.id, guess);
+                        renderGameScreen(currentRoomData);
+                        scheduleDemoAI();
+                        return;
+                    } catch (e) {
+                        console.error(e);
+                    }
+                }
+
+                const market = cur.qMarket || [];
+                if (market.length === 0) return;
+
+                const idx = Math.floor(Math.random() * market.length);
+                const card = market[idx];
+                const chosen = card.type === 'pos_choice'
+                    ? card.choices[Math.floor(Math.random() * card.choices.length)]
+                    : null;
+
+                try {
+                    currentRoomData = applyQuestionToState(cur, actor.id, idx, card.id, chosen);
+                    renderGameScreen(currentRoomData);
+                    scheduleDemoAI();
+                } catch (e) {
+                    console.error(e);
+                }
+            }, 900);
+        }
+
+        function startDemoGame() {
+            if (aiTimer) clearTimeout(aiTimer);
+            const rawName = document.getElementById('input-player-name').value.trim();
+            const myName = rawName || 'あなた';
+            const count = selectedPlayerCount;
+
+            if (!currentUser) {
+                currentUser = { uid: 'local-player-0' };
+            }
+
+            isDemoMode = true;
+            currentRoomCode = 'DEMO';
+            document.getElementById('mode-badge').textContent = 'DEMO (AI)';
+            document.getElementById('display-room-code').textContent = 'DEMO';
+
+            const tileDeck = createTileDeck();
+            const tilesPerPlayer = count === 4 ? 4 : 5;
+            const players = [{
+                id: currentUser.uid,
+                name: myName,
+                tiles: sortTiles(tileDeck.splice(0, tilesPerPlayer)),
+                eliminated: false
+            }];
+
+            const aiNames = ['AI ボットA', 'AI ボットB', 'AI ボットC'];
+            for (let i = 1; i < count; i++) {
+                players.push({
+                    id: `ai-${i}`,
+                    name: aiNames[i - 1],
+                    tiles: sortTiles(tileDeck.splice(0, tilesPerPlayer)),
+                    eliminated: false
+                });
+            }
+
+            const centerTiles = count >= 3 ? sortTiles(tileDeck.splice(0, tilesPerPlayer)) : [];
+            const qDeck = createQuestionDeck(count);
+            const qMarket = qDeck.splice(0, 6);
+
+            currentRoomData = {
+                code: 'DEMO',
+                hostId: currentUser.uid,
+                maxPlayers: count,
+                status: 'playing',
+                players,
+                centerTiles,
+                qMarket,
+                qDeck,
+                turnIndex: 0,
+                lastChancePlayerId: null,
+                rankings: [],
+                logs: [{
+                    type: 'system',
+                    text: `${count}人戦デモ開始！${count === 4 ? '（4人戦のため「中央の3枚の合計数は？」と「中央の数字タイルは5以上？4以下？」を除外しました）' : ''}`
+                }],
+                resultMessage: ''
+            };
+
+            memoStates = {};
+            initMemoSheet();
+            showScreen('screen-game');
+            renderGameScreen(currentRoomData);
+            showToast(`${count}人戦デモモードを開始しました！`, 'success');
+        }
+
+        async function submitDeclare() {
+            if (isProcessingAction) return;
+            const r = currentRoomData;
+            const count = r.maxPlayers === 4 ? 4 : 5;
+            const guess = [];
+            for (let i = 0; i < count; i++) {
+                guess.push({
+                    color: document.getElementById(`dec-color-${i}`).value,
+                    num: parseInt(document.getElementById(`dec-num-${i}`).value, 10)
+                });
+            }
+
+            document.getElementById('modal-declare').classList.add('hidden');
+            isProcessingAction = true;
+
+            try {
+                if (isDemoMode) {
+                    currentRoomData = applyDeclareToState(currentRoomData, currentUser.uid, guess);
+                    renderGameScreen(currentRoomData);
+                    scheduleDemoAI();
+                } else {
+                    const ref = getRoomDocRef(currentRoomCode);
+                    await runTransaction(db, async (tx) => {
+                        const snap = await tx.get(ref);
+                        if (!snap.exists()) throw new Error('ルームが見つかりません。');
+                        const nextState = applyDeclareToState(snap.data(), currentUser.uid, guess);
+                        tx.update(ref, {
+                            players: nextState.players,
+                            logs: nextState.logs,
+                            rankings: nextState.rankings,
+                            turnIndex: nextState.turnIndex,
+                            status: nextState.status,
+                            lastChancePlayerId: nextState.lastChancePlayerId ?? null,
+                            resultMessage: nextState.resultMessage || ''
+                        });
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+                showToast(e.message || '宣言に失敗しました。', 'error');
+            } finally {
+                isProcessingAction = false;
+                if (currentRoomData) renderGameScreen(currentRoomData);
+            }
+        }
+
+        document.querySelectorAll('.pcount-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedPlayerCount = parseInt(btn.dataset.pcount, 10);
+                document.querySelectorAll('.pcount-btn').forEach(b => {
+                    const active = parseInt(b.dataset.pcount, 10) === selectedPlayerCount;
+                    b.className = `pcount-btn py-2 rounded-lg text-xs font-bold border transition ${
+                        active ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                    }`;
+                });
+            });
+        });
+
+        document.getElementById('btn-start-demo').addEventListener('click', startDemoGame);
+
+        document.getElementById('btn-create-room').addEventListener('click', async () => {
+            if (!firebaseReady || !currentUser) return showToast('オンライン未接続です。デモプレイをお試しください。', 'warn');
+            const name = document.getElementById('input-player-name').value.trim();
+            if (!name) return showToast('プレイヤー名を入力してください。', 'error');
+
+            const code = generateRoomCode();
+            const roomData = {
+                code,
+                hostId: currentUser.uid,
+                maxPlayers: selectedPlayerCount,
+                status: 'waiting',
+                players: [{ id: currentUser.uid, name, tiles: [], eliminated: false }],
+                centerTiles: [],
+                qMarket: [],
+                qDeck: [],
+                turnIndex: 0,
+                lastChancePlayerId: null,
+                rankings: [],
+                logs: [],
+                resultMessage: '',
+                createdAt: Date.now()
+            };
+
+            try {
+                await setDoc(getRoomDocRef(code), roomData);
+                subscribeToRoom(code);
+                showToast(`ルーム ${code} を作成しました！`, 'success');
+            } catch (e) {
+                console.error(e);
+                showToast('ルーム作成に失敗しました。', 'error');
+            }
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', async () => {
+            if (!firebaseReady || !currentUser) return showToast('オンライン未接続です。デモプレイをお試しください。', 'warn');
+            const name = document.getElementById('input-player-name').value.trim();
+            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+            if (!name) return showToast('プレイヤー名を入力してください。', 'error');
+            if (code.length !== 4) return showToast('4桁のルームコードを入力してください。', 'error');
+
+            try {
+                const ref = getRoomDocRef(code);
+                await runTransaction(db, async (tx) => {
+                    const snap = await tx.get(ref);
+                    if (!snap.exists()) throw new Error('そのルームは存在しません。');
+                    const data = snap.data();
+                    const alreadyIn = data.players.some(p => p.id === currentUser.uid);
+                    if (!alreadyIn) {
+                        if (data.status !== 'waiting') throw new Error('すでにゲームが開始されています。');
+                        if (data.players.length >= data.maxPlayers) throw new Error('このルームは満員です。');
+                        tx.update(ref, {
+                            players: [...data.players, { id: currentUser.uid, name, tiles: [], eliminated: false }]
+                        });
+                    }
+                });
+                subscribeToRoom(code);
+            } catch (e) {
+                console.error(e);
+                showToast(e.message || 'ルーム参加に失敗しました。', 'error');
+            }
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', async () => {
+            if (!currentRoomData || isDemoMode) return;
+            const r = currentRoomData;
+            const tileDeck = createTileDeck();
+            const tilesPerPlayer = r.maxPlayers === 4 ? 4 : 5;
+
+            const updatedPlayers = r.players.map(p => ({
+                ...p,
+                tiles: sortTiles(tileDeck.splice(0, tilesPerPlayer)),
+                eliminated: false
+            }));
+
+            const centerTiles = r.maxPlayers >= 3 ? sortTiles(tileDeck.splice(0, tilesPerPlayer)) : [];
+            const qDeck = createQuestionDeck(r.maxPlayers);
+            const qMarket = qDeck.splice(0, 6);
+
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    status: 'playing',
+                    players: updatedPlayers,
+                    centerTiles,
+                    qMarket,
+                    qDeck,
+                    turnIndex: 0,
+                    lastChancePlayerId: null,
+                    rankings: [],
+                    logs: [{
+                        type: 'system',
+                        text: `ゲーム開始！${updatedPlayers[0].name} の先攻でスタートします。${r.maxPlayers === 4 ? '（4人戦のため指定2枚の質問カードを除外しました）' : ''}`
+                    }],
+                    resultMessage: ''
+                });
+            } catch (e) {
+                console.error(e);
+                showToast('ゲーム開始に失敗しました。', 'error');
+            }
+        });
+
+        document.getElementById('btn-rematch').addEventListener('click', async () => {
+            document.getElementById('modal-gameover').classList.add('hidden');
+            if (isDemoMode) {
+                startDemoGame();
+                return;
+            }
+            const resetPlayers = (currentRoomData?.players || []).map(p => ({
+                ...p,
+                tiles: [],
+                eliminated: false
+            }));
+            try {
+                await updateDoc(getRoomDocRef(currentRoomCode), {
+                    status: 'waiting',
+                    players: resetPlayers,
+                    centerTiles: [],
+                    qMarket: [],
+                    qDeck: [],
+                    turnIndex: 0,
+                    lastChancePlayerId: null,
+                    rankings: [],
+                    logs: [],
+                    resultMessage: ''
+                });
+            } catch (e) {
+                console.error(e);
+                showToast('再戦の準備に失敗しました。', 'error');
+            }
+        });
+
+        document.getElementById('btn-leave-room').addEventListener('click', leaveRoom);
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+            if (!currentRoomCode) return;
+            const temp = document.createElement('input');
+            temp.value = currentRoomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('ルームコードをコピーしました！', 'success');
+            } catch (e) {
+                showToast('コピーに失敗しました。', 'error');
+            } finally {
+                document.body.removeChild(temp);
+            }
+        });
+
+        document.getElementById('btn-cancel-q-choice').addEventListener('click', () => {
+            document.getElementById('modal-q-choice').classList.add('hidden');
+        });
+        document.getElementById('btn-open-declare').addEventListener('click', openDeclareModal);
+        document.getElementById('btn-close-declare').addEventListener('click', () => {
+            document.getElementById('modal-declare').classList.add('hidden');
+        });
+        document.getElementById('btn-cancel-declare').addEventListener('click', () => {
+            document.getElementById('modal-declare').classList.add('hidden');
+        });
+        document.getElementById('btn-submit-declare').addEventListener('click', submitDeclare);
+        document.getElementById('btn-reset-memo').addEventListener('click', () => {
+            memoStates = {};
+            document.getElementById('memo-textarea').value = '';
+            initMemoSheet();
+        });
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            initMemoSheet();
+            if (window.lucide) lucide.createIcons();
+
+            const statusEl = document.getElementById('auth-status-text');
+            if (!firebaseConfig || !firebaseConfig.apiKey) {
+                firebaseReady = false;
+                statusEl.textContent = 'オフラインモード（Firebase未設定・デモプレイですぐ遊べます）';
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+                firebaseReady = true;
+                statusEl.textContent = 'オンライン接続完了（デモプレイも利用可能）';
+            } catch (err) {
+                console.error('Auth/Firebase Init Error:', err);
+                firebaseReady = false;
+                statusEl.textContent = 'オンライン接続失敗（デモプレイはそのまま遊べます）';
+            }
+        });
+    </script>
+</body>
+</html>
